@@ -33,24 +33,32 @@ def home():
     return render_template("mail.html")
 
 
+def _active_mailtext(mail_id):
+    """Text of the mail text chosen for this mail type, or None if none is chosen."""
+    mailtype = Mail.query.filter_by(mail_id=mail_id).first()
+    if mailtype is None or mailtype.mailTextmessage_id is None:
+        return None
+    text = MailTextMessage.query.get(mailtype.mailTextmessage_id)
+    return text.text if text is not None else None
+
+
+def _active_smstext(mail_id):
+    """Text of the SMS text chosen for this mail type, or None if none is chosen."""
+    mailtype = Mail.query.filter_by(mail_id=mail_id).first()
+    if mailtype is None or mailtype.smsTextmessage_id is None:
+        return None
+    text = SmsTextMessage.query.get(mailtype.smsTextmessage_id)
+    return text.text if text is not None else None
+
+
 @mail_blueprint.route("/fredagsbar", methods=["GET", "POST"])
 def fredagsbar():
-    mailtype_fredagsbar = Mail.query.filter_by(mail_id=3).first()
-    mailtext = (
-        MailTextMessage.query.filter_by(
-            mailtextmessage_id=mailtype_fredagsbar.mailTextmessage_id
-        )
-        .first()
-        .text
-    )
-    smstype_fredagsbar = Mail.query.filter_by(mail_id=3).first()
-    smstext = (
-        SmsTextMessage.query.filter_by(
-            smstextmessage_id=smstype_fredagsbar.smsTextmessage_id
-        )
-        .first()
-        .text
-    )
+    mailtext = _active_mailtext(3)
+    smstext = _active_smstext(3)
+    if mailtext is None or smstext is None:
+        # Nothing is sent until both texts are chosen.
+        flash("Vælg først en fredagsbar mailtekst og en SMS-tekst under Vælg tekster.")
+        return redirect(url_for("mail.tekster"))
     mailsenddate = time.strftime("%d-%m-%Y %H:%M")
     today = datetime1.today()
     friday = today + datetime.timedelta((4 - today.weekday()) % 7)
@@ -139,28 +147,27 @@ def medlemmer():
     return render_template("medlemmer.html")
 
 
-@mail_blueprint.route("/fredagsbartekster")
-def fredagsbartekster():
+@mail_blueprint.route("/tekster")
+def tekster():
     all_mailtexts = MailTextMessage.query.all()
     all_smstexts = SmsTextMessage.query.all()
 
     return render_template(
-        "fredagsbartekster.html",
+        "tekster.html",
         sms_text_messages=all_smstexts,
         mail_text_messages=all_mailtexts,
     )
 
 
+# The old pages are now part of tekster. Redirect so old bookmarks still work.
 @mail_blueprint.route("/medlemstekster")
 def medlemstekster():
-    all_mailtexts = MailTextMessage.query.all()
-    all_smstexts = SmsTextMessage.query.all()
+    return redirect(url_for("mail.tekster"))
 
-    return render_template(
-        "medlemstekster.html",
-        sms_text_messages=all_smstexts,
-        mail_text_messages=all_mailtexts,
-    )
+
+@mail_blueprint.route("/fredagsbartekster")
+def fredagsbartekster():
+    return redirect(url_for("mail.tekster"))
 
 
 @mail_blueprint.route("/oprettekster")
@@ -219,15 +226,6 @@ def getmedlemsmailtext(id):
     return MailTextMessage.query.filter_by(mailtextmessage_id=id).first().text
 
 
-@mail_blueprint.route("/getmedlemssmstext/<id>")
-def getmedlemssmstext(id):
-    # save selecte text in DB
-    mailtype = Mail.query.filter_by(mail_id=1).first()
-    mailtype.smsTextmessage_id = id
-    db.session.commit()
-    return SmsTextMessage.query.filter_by(smstextmessage_id=id).first().text
-
-
 @mail_blueprint.route("/edittext/mailtext", methods=["POST"])
 def edit_mailtext():
     text = request.form["mailtext"]
@@ -238,7 +236,7 @@ def edit_mailtext():
     newtext.text = text
     db.session.commit()
     flash("Mail tekst er nu opdateret!")
-    return redirect(url_for("home.home"))
+    return redirect(url_for("mail.tekster"))
 
 
 @mail_blueprint.route("/edittext/fredagsbarmailtext", methods=["POST"])
@@ -251,20 +249,7 @@ def edit_fredagsbarmailtext():
     newtext.text = text
     db.session.commit()
     flash("Fredagsbarmail tekst er nu opdateret!")
-    return redirect(url_for("home.home"))
-
-
-@mail_blueprint.route("/edittext/medlemsmstext", methods=["POST"])
-def edit_medlems_smstext():
-    text = request.form["smstext"]
-    newtext = _text_from_form(SmsTextMessage, "medlemssmstekster")
-
-    mailtype = Mail.query.filter_by(mail_id=1).first()
-    mailtype.smsTextmessage_id = newtext.smstextmessage_id
-    newtext.text = text
-    db.session.commit()
-    flash("SMS tekst er nu opdateret!")
-    return redirect(url_for("home.home"))
+    return redirect(url_for("mail.tekster"))
 
 
 @mail_blueprint.route("/edittext/fredagsbarsmstext", methods=["POST"])
@@ -277,7 +262,7 @@ def edit_fredagsbar_smstext():
     newtext.text = text
     db.session.commit()
     flash("Fredagsbar SMS tekst er nu opdateret!")
-    return redirect(url_for("home.home"))
+    return redirect(url_for("mail.tekster"))
 
 
 def _text_from_form(model, field):

@@ -3,20 +3,21 @@
 <div class="row">
     <div class="col-md-12">
         <h1 class="text-center text-info font-weight-bold mt-3">
-            Vælg fredagsbar tekster
+            Vælg tekster
         </h1>
     </div>
 </div>
 
-<form method="post" action="./edittext/fredagsbarmailtext">
+<form method="post" action="./edittext/mailtext">
     <div class="row mt-5">
         <div class="col-md-10 border offset-md-1">
+            <h4 class="mt-3">Medlemsmail</h4>
             <div class="row">
                 <div class="col-md-12 ">
                     <div class="form-group">
-                        <label for="tekster">Tekster:</label>
-                        <select class="form-control" name="fredagsbarmailtekster" id="fredagsbarmailtekster"
-                            placeholder="nodet" required>
+                        <label for="medlemsmailtekster">Tekst:</label>
+                        <select class="form-control" name="medlemsmailtekster" id="medlemsmailtekster"
+                            data-load="getmedlemsmailtext" data-target="#medlem-mailtext" required>
                             <option value="" disabled selected>Vælg en tekst.</option>
                             {% for text in mail_text_messages %}
                             <option value="{{text.mailtextmessage_id}}">{{ text.name }}</option>
@@ -28,15 +29,53 @@
             <div class="row">
                 <div class="col-md-12 ">
                     <div class="form-group">
-                        <label for="firstName">Mailtekst:</label>
-                        <p>Fredagsbar på fredag i Allerup Forsamlingshus</p>
-                        <textarea class="form-control" rows="15" cols="15" maxlength="1000" id="mailtext"
+                        <label for="medlem-mailtext">Mailtekst:</label>
+                        <textarea class="form-control" rows="12" cols="15" maxlength="1000" id="medlem-mailtext"
                             name="mailtext"></textarea>
                     </div>
+                </div>
+            </div>
+            <div class="row mb-3">
+                <div class="col-md-12 ">
+                    <pre class="float-left">Fornavn: ##navn##</pre>
+                    <div class="form-group float-right">
+                        <button type="submit" class="btn btn-primary">Opdater</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</form>
 
+<form method="post" action="./edittext/fredagsbarmailtext">
+    <div class="row mt-5">
+        <div class="col-md-10 border offset-md-1">
+            <h4 class="mt-3">Fredagsbar mail</h4>
+            <div class="row">
+                <div class="col-md-12 ">
+                    <div class="form-group">
+                        <label for="fredagsbarmailtekster">Tekst:</label>
+                        <select class="form-control" name="fredagsbarmailtekster" id="fredagsbarmailtekster"
+                            data-load="getfredagsbarmailtext" data-target="#fredag-mailtext" required>
+                            <option value="" disabled selected>Vælg en tekst.</option>
+                            {% for text in mail_text_messages %}
+                            <option value="{{text.mailtextmessage_id}}">{{ text.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
                 </div>
             </div>
             <div class="row">
+                <div class="col-md-12 ">
+                    <div class="form-group">
+                        <label for="fredag-mailtext">Mailtekst:</label>
+                        <p>Fredagsbar på fredag i Allerup Forsamlingshus</p>
+                        <textarea class="form-control" rows="12" cols="15" maxlength="1000" id="fredag-mailtext"
+                            name="mailtext"></textarea>
+                    </div>
+                </div>
+            </div>
+            <div class="row mb-3">
                 <div class="col-md-12 ">
                     <pre class="float-left">Næste fredag dato: ##dato##  &nbsp; Fornavn: ##navn##</pre>
                     <div class="form-group float-right">
@@ -51,12 +90,13 @@
 <form method="post" action="./edittext/fredagsbarsmstext">
     <div class="row mt-5">
         <div class="col-md-10 border offset-md-1">
+            <h4 class="mt-3">Fredagsbar SMS</h4>
             <div class="row">
                 <div class="col-md-12 ">
                     <div class="form-group">
-                        <label for="tekster">Tekster:</label>
+                        <label for="fredagsbarsmstekster">Tekst:</label>
                         <select class="form-control" name="fredagsbarsmstekster" id="fredagsbarsmstekster"
-                            placeholder="nodet" required>
+                            data-load="getfredagsbarsmstext" data-target="#fredag-smstext" required>
                             <option value="" disabled selected>Vælg en tekst.</option>
                             {% for text in sms_text_messages %}
                             <option value="{{text.smstextmessage_id}}">{{ text.name }}</option>
@@ -68,13 +108,13 @@
             <div class="row">
                 <div class="col-md-12 ">
                     <div class="form-group">
-                        <label for="firstName">SMStekst:</label>
-                        <textarea class="form-control" maxlength="318" rows="8" cols="15" id="smstext"
+                        <label for="fredag-smstext">SMStekst:</label>
+                        <textarea class="form-control" maxlength="318" rows="6" cols="15" id="fredag-smstext"
                             name="smstext"></textarea>
                     </div>
                 </div>
             </div>
-            <div class="row">
+            <div class="row mb-3">
                 <div class="col-md-12 ">
                     <pre class="float-left">Næste fredag dato: ##dato##  &nbsp; Fornavn: ##navn##</pre>
                     <div class="form-group float-right">
