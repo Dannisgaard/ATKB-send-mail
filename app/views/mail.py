@@ -4,7 +4,7 @@ import os
 import requests
 import json
 from flask import Blueprint, render_template, request
-from flask import flash, redirect, url_for, send_from_directory
+from flask import flash, redirect, url_for, send_from_directory, abort
 from flask import jsonify, current_app
 from app.models import db, Person, SmsTextMessage, MailTextMessage, Mail, Log
 import threading
@@ -231,12 +231,10 @@ def getmedlemssmstext(id):
 @mail_blueprint.route("/edittext/mailtext", methods=["POST"])
 def edit_mailtext():
     text = request.form["mailtext"]
-    textName = request.form["medlemsmailtekster"]
+    newtext = _text_from_form(MailTextMessage, "medlemsmailtekster")
 
     mailtype = Mail.query.filter_by(mail_id=1).first()
-    text_id = mailtype.mailTextmessage_id
-    newtext = MailTextMessage.query.filter_by(name=textName).first()
-
+    mailtype.mailTextmessage_id = newtext.mailtextmessage_id
     newtext.text = text
     db.session.commit()
     flash("Mail tekst er nu opdateret!")
@@ -246,11 +244,9 @@ def edit_mailtext():
 @mail_blueprint.route("/edittext/fredagsbarmailtext", methods=["POST"])
 def edit_fredagsbarmailtext():
     text = request.form["mailtext"]
-    textName = request.form["medlemsmailtekster"]
+    newtext = _text_from_form(MailTextMessage, "fredagsbarmailtekster")
 
     mailtype = Mail.query.filter_by(mail_id=3).first()
-    text_id = mailtype.mailTextmessage_id
-    newtext = MailTextMessage.query.filter_by(name=textName).first()
     mailtype.mailTextmessage_id = newtext.mailtextmessage_id
     newtext.text = text
     db.session.commit()
@@ -258,19 +254,38 @@ def edit_fredagsbarmailtext():
     return redirect(url_for("home.home"))
 
 
-@mail_blueprint.route("/edittext/smstext", methods=["POST"])
-def edit_smstext():
+@mail_blueprint.route("/edittext/medlemsmstext", methods=["POST"])
+def edit_medlems_smstext():
     text = request.form["smstext"]
-    textName = request.form["medlemssmstekster"]
+    newtext = _text_from_form(SmsTextMessage, "medlemssmstekster")
 
-    mailtype = Mail.query.filter_by(mail_id=3).first()
-    text_id = mailtype.smsTextmessage_id
-    newtext = SmsTextMessage.query.filter_by(name=textName).first()
+    mailtype = Mail.query.filter_by(mail_id=1).first()
     mailtype.smsTextmessage_id = newtext.smstextmessage_id
     newtext.text = text
     db.session.commit()
     flash("SMS tekst er nu opdateret!")
     return redirect(url_for("home.home"))
+
+
+@mail_blueprint.route("/edittext/fredagsbarsmstext", methods=["POST"])
+def edit_fredagsbar_smstext():
+    text = request.form["smstext"]
+    newtext = _text_from_form(SmsTextMessage, "fredagsbarsmstekster")
+
+    mailtype = Mail.query.filter_by(mail_id=3).first()
+    mailtype.smsTextmessage_id = newtext.smstextmessage_id
+    newtext.text = text
+    db.session.commit()
+    flash("Fredagsbar SMS tekst er nu opdateret!")
+    return redirect(url_for("home.home"))
+
+
+def _text_from_form(model, field):
+    """Return the text row whose primary key was selected in the form field."""
+    text_id = request.form.get(field, type=int)
+    if text_id is None:
+        abort(400)
+    return model.query.get_or_404(text_id)
 
 
 def allowed_file(filename):

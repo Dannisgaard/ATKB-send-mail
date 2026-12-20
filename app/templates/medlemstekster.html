@@ -16,10 +16,10 @@
                     <div class="form-group">
                         <label for="tekster">Tekster:</label>
                         <select class="form-control" name="medlemsmailtekster" id="medlemsmailtekster"
-                            placeholder="nodet">
+                            placeholder="nodet" required>
                             <option value="" disabled selected>Vælg en tekst.</option>
                             {% for text in mail_text_messages %}
-                            <option id="{{text.mailtextmessage_id}}">{{ text.name }}</option>
+                            <option value="{{text.mailtextmessage_id}}">{{ text.name }}</option>
                             {% endfor %}
                         </select>
                     </div>
@@ -46,7 +46,7 @@
     </div>
 </form>
 
-<form method="post" action="./edittext/smstext">
+<form method="post" action="./edittext/medlemsmstext">
     <div class="row mt-5">
         <div class="col-md-10 border offset-md-1">
             <div class="row">
@@ -54,10 +54,10 @@
                     <div class="form-group">
                         <label for="tekster">Tekster:</label>
                         <select class="form-control" name="medlemssmstekster" id="medlemssmstekster"
-                            placeholder="nodet">
+                            placeholder="nodet" required>
                             <option value="" disabled selected>Vælg en tekst.</option>
                             {% for text in sms_text_messages %}
-                            <option id="{{text.smstextmessage_id}}">{{ text.name }}</option>
+                            <option value="{{text.smstextmessage_id}}">{{ text.name }}</option>
                             {% endfor %}
                         </select>
                     </div>
