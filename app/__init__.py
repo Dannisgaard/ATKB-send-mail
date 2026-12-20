@@ -1,5 +1,7 @@
 # Start debugserver this way: FLASK_DEBUG=1 python -m flask run
 
+import os
+
 from flask import Flask, redirect, url_for, flash, render_template, request
 from flask_login import current_user, login_required, logout_user
 from .config import Config
@@ -27,6 +29,16 @@ login_manager.init_app(app)
 # allowed_users in oauth.py.
 PUBLIC_ENDPOINTS = {"home.home", "static"}
 PUBLIC_BLUEPRINTS = {"google"}
+
+
+@app.context_processor
+def inject_static_version():
+    # The version changes when a static file changes, so browsers fetch the new
+    # file after a deploy instead of running a cached copy (Flask caches 12 hours).
+    def static_version(filename):
+        return str(int(os.path.getmtime(os.path.join(app.static_folder, filename))))
+
+    return {"static_version": static_version}
 
 
 @app.before_request
