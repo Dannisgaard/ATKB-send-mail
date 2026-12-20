@@ -300,8 +300,24 @@ def uploaded_file(filename):
 
 @mail_blueprint.route("/sendmail/medlemmer", methods=["POST"])
 def sendmail_medlemmer():
-    global subject
+    global subject, path_and_filename, filename
     subject = request.form["subject"]
+    # Set the attachment on every send, so a PDF uploaded earlier is not
+    # attached to later sends. Only the PDF send form posts "attachment".
+    attachment = request.form.get("attachment", "")
+    if attachment:
+        attachment_name = secure_filename(attachment)
+        attachment_path = os.path.join(
+            app.root_path, app.config["UPLOAD_FOLDER"], attachment_name
+        )
+        if not os.path.isfile(attachment_path):
+            flash("Den valgte PDF findes ikke!")
+            return redirect(url_for("mail.medlemmerPDF"))
+        filename = attachment_name
+        path_and_filename = attachment_path
+    else:
+        filename = ""
+        path_and_filename = ""
     if subject != "":
         flash("Der sendes nu mail til medlemmerne!")
         return redirect(url_for("mail.medlemmer_sending"))
