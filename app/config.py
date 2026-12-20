@@ -14,6 +14,7 @@ class Config(object):
     SURESMS_API_PW = os.environ.get("SURESMS_API_PW")
     SMTPHOST = os.environ.get("SMTPHOST")
     SMTPPASS = os.environ.get("SMTPPASS")
+    SMTPUSER = os.environ.get("SMTPUSER")
     SLEEP = os.environ.get("SLEEP")
     TLS = os.environ.get("TLS")
     ME = os.environ.get("ME")

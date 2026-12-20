@@ -14,11 +14,14 @@ import time
 from datetime import datetime as datetime1
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
-from email.utils import formataddr
-from email import encoders
-from email.mime.base import MIMEBase
+from email.mime.application import MIMEApplication
+from email.utils import formataddr, formatdate, make_msgid
+import re
+import html as html_lib
 import smtplib
 import datetime
+
+SENDER_NAME = "Allerup Thorup -kultur og beboerforening"
 
 
 mail_blueprint = Blueprint("mail", __name__)
@@ -329,83 +332,124 @@ def medlemmer_sending():
     return render_template("medlemmerSending.html")
 
 
+def _sender_domain(me):
+    return me.rsplit("@", 1)[-1]
+
+
+def _html_to_text(html_body):
+    """Plain-text version of an HTML body, for the text/plain part of a mail."""
+    text = re.sub(r"(?i)<br\s*/?>", "\n", html_body)
+    text = re.sub(r"(?i)</(p|h[1-6]|div)>", "\n\n", text)
+    text = re.sub(r"<[^>]+>", "", text)
+    text = html_lib.unescape(text)
+    text = "\n".join(line.strip() for line in text.splitlines())
+    return re.sub(r"\n{3,}", "\n\n", text).strip() + "\n"
+
+
+def _build_message(me, to, subject, html_body, attachment_path="", attachment_name=""):
+    """A mail with both a text and an HTML part and standard headers.
+
+    Spam filters score HTML-only mails, malformed Date and Message-ID headers,
+    and the same Message-ID on many mails.
+    """
+    alternative = MIMEMultipart("alternative")
+    alternative.attach(MIMEText(_html_to_text(html_body), "plain", "utf-8"))
+    alternative.attach(MIMEText(html_body, "html", "utf-8"))
+
+    if attachment_path:
+        msg = MIMEMultipart("mixed")
+        msg.attach(alternative)
+        with open(attachment_path, "rb") as f:
+            part = MIMEApplication(f.read(), _subtype="pdf")
+        part.add_header("Content-Disposition", "attachment", filename=attachment_name)
+        msg.attach(part)
+    else:
+        msg = alternative
+
+    msg["Subject"] = subject
+    msg["From"] = formataddr((SENDER_NAME, me))
+    msg["To"] = to
+    msg["Date"] = formatdate(localtime=True)
+    msg["Message-ID"] = make_msgid(domain=_sender_domain(me))
+    msg["List-Unsubscribe"] = "<mailto:{}?subject=Afmeld>".format(me)
+    return msg
+
+
+def _smtp_connect(app):
+    me = app.config["ME"]
+    s = smtplib.SMTP(
+        app.config["SMTPHOST"], local_hostname=_sender_domain(me), timeout=60
+    )
+    s.ehlo()
+    if app.config["TLS"] == "True":
+        s.starttls()
+        s.ehlo()
+        s.login(app.config["SMTPUSER"] or "lars@dannisgaard.dk", app.config["SMTPPASS"])
+    return s
+
+
+def _smtp_send(app, conn, me, to, msg):
+    """Send msg on conn, connecting or reconnecting as needed.
+
+    Returns the connection to use for the next mail, so one connection
+    serves the whole send instead of a new login per mail.
+    """
+    if conn is None:
+        conn = _smtp_connect(app)
+    try:
+        conn.sendmail(me, to, msg.as_string())
+    except smtplib.SMTPServerDisconnected:
+        conn = _smtp_connect(app)
+        conn.sendmail(me, to, msg.as_string())
+    return conn
+
+
+def _smtp_close(conn):
+    if conn is not None:
+        try:
+            conn.quit()
+        except (smtplib.SMTPException, OSError):
+            pass
+
+
 def members_worker(mailtext, all_members, db, app):
     print("Starter mail udsendelse\n")
     del maillogtext_list[:]
-    today = datetime1.now()
-    COMMASPACE = ", "
     me = app.config["ME"]
     time_str = time.strftime("%Y-%m-%d %H:%M:%S")
+    conn = None
 
     with app.app_context():
         for member in all_members:
             if member.person_email is not None and member.person_email != "":
                 print(member.person_email)
                 print(member.person_fistName)
-                msg = MIMEMultipart("html")
-                msg["Subject"] = subject
-                msg["From"] = formataddr(
-                    ("Allerup Thorup -kultur og beboerforening", me)
-                )
-                msg["To"] = member.person_email
-                msg["Date"] = today.isoformat()
-                msg["Message-id"] = today.isoformat() + "@dannisgaard.dk"
-
-                # Create the body of the message (a plain-text and an HTML version).
-                # text = mailtext.replace("##navn##", member.person_fistName)
                 html = (
-                    """
-                <html>
-                <body >
-                <font face="verdana">
-                    <p> """
+                    """<html>
+<body>
+<font face="verdana">
+<p>"""
                     + mailtext.replace("##navn##", member.person_fistName).replace(
                         "\n", "<br/>"
                     )
                     + """</p>
-                </font>   
-                </body>
-                </html>
-                """
+</font>
+</body>
+</html>
+"""
                 )
-                # Record the MIME types of both parts - text/plain and text/html.
-                # part1 = MIMEText(text, "plain", "utf-8")
-                part2 = MIMEText(html, "html", "utf-8")
+                msg = _build_message(
+                    me,
+                    member.person_email,
+                    subject,
+                    html,
+                    path_and_filename,
+                    filename,
+                )
 
-                # Attach parts into message container.
-                # According to RFC 2046, the last part of a multipart message, in this case
-                # the HTML message, is best and preferred.
-                # msg.attach(part1)
-                msg.attach(part2)
-
-                if path_and_filename  != '':
-                    # Open PDF file in binary mode
-                    with open(path_and_filename, "rb") as attachment:
-                        # Add file as application/octet-stream
-                        # Email client can usually download this automatically as attachment
-                        part = MIMEBase("application", "octet-stream")
-                        part.set_payload(attachment.read())
-
-                    # Encode file in ASCII characters to send by email
-                    encoders.encode_base64(part)
-
-                    # Add header as key/value pair to attachment part
-                    part.add_header(
-                        "Content-Disposition", "attachment; filename=" + filename
-                    )
-
-                    # You can start a local SMTP debugging server
-                    # python -m smtpd -c DebuggingServer -n localhost:1025
-                    msg.attach(part)
-
+                # python -m smtpd -c DebuggingServer -n localhost:1025 for test
                 if app.config["SMTPHOST"]:
-                    s = smtplib.SMTP(app.config["SMTPHOST"])
-                    s.ehlo()
-                    if app.config["TLS"] == "True":
-                        s.starttls()
-                        s.login("lars@dannisgaard.dk", app.config["SMTPPASS"])
-
-                    s.sendmail(me, member.person_email, msg.as_string())
+                    conn = _smtp_send(app, conn, me, member.person_email, msg)
 
                 maillogtext_list.append(
                     {
@@ -426,6 +470,7 @@ def members_worker(mailtext, all_members, db, app):
                 db.session.commit()
                 time.sleep(float(app.config["SLEEP"]))
 
+    _smtp_close(conn)
     maillogtext_list.append(
         {
             "time": time.strftime("%Y-%m-%d %H:%M:%S"),
@@ -448,62 +493,39 @@ def fredagsbar_worker(mailtext, smstext, all_fredagsbar_member, db, app, friday_
     time.sleep(1)
     # ---------
     del maillogtext_list[:]
-    today = datetime1.now()
-    COMMASPACE = ", "
     me = app.config["ME"]
     time_str = time.strftime("%Y-%m-%d %H:%M:%S")
+    conn = None
 
     with app.app_context():
         for member in all_fredagsbar_member:
             if member.person_email is not None and member.person_email != "":
-                msg = MIMEMultipart("html")
-                msg["Subject"] = "Fredagsbar i Allerup Forsamlingshus"
-                msg["From"] = formataddr(
-                    ("Allerup Thorup -kultur og beboerforening", me)
-                )
-                msg["To"] = member.person_email
-                msg["Date"] = today.isoformat()
-                msg["Message-id"] = today.isoformat() + "@dannisgaard.dk"
-
-                # Create the body of the message (a plain-text and an HTML version).
-
-                # text = mailtext.replace("##dato##", friday_date.strftime("%d-%m-%Y"), 1).replace("##navn##", member.person_fistName)
                 html = (
-                    """
-                <html>
-                <body >
-                <h2><font face="verdana" size="5">Fredagsbar på fredag i Allerup Forsamlingshus</font></h2>
-                <font face="verdana">
-                    <p> """
+                    """<html>
+<body>
+<h2><font face="verdana" size="5">Fredagsbar på fredag i Allerup Forsamlingshus</font></h2>
+<font face="verdana">
+<p>"""
                     + mailtext.replace("##dato##", friday_date.strftime("%d-%m-%Y"), 1)
                     .replace("##navn##", member.person_fistName)
                     .replace("\n", "<br/>")
                     + """</p>
-                </font>
-                <img src="https://resurser.dannisgaard.dk/images/fredagsbar-skilt.jpg" width="780" height="709" border="0"/>  
-                </body>
-                </html>
-                """
+</font>
+<img src="https://resurser.dannisgaard.dk/images/fredagsbar-skilt.jpg" width="780" height="709" border="0" alt="Fredagsbar i Allerup Forsamlingshus"/>
+</body>
+</html>
+"""
                 )
-                # Record the MIME types of both parts - text/plain and text/html.
-                # part1 = MIMEText(text, "plain", "utf-8")
-                part2 = MIMEText(html, "html", "utf-8")
-
-                # Attach parts into message container.
-                # According to RFC 2046, the last part of a multipart message, in this case
-                # the HTML message, is best and preferred.
-                # msg.attach(part1)
-                msg.attach(part2)
+                msg = _build_message(
+                    me,
+                    member.person_email,
+                    "Fredagsbar i Allerup Forsamlingshus",
+                    html,
+                )
 
                 # python -m smtpd -c DebuggingServer -n localhost:1025 for test
                 if app.config["SMTPHOST"]:
-                    s = smtplib.SMTP(app.config["SMTPHOST"])
-                    s.ehlo()
-                    if app.config["TLS"] == "True":
-                        s.starttls()
-                        s.login("lars@dannisgaard.dk", app.config["SMTPPASS"])
-
-                    s.sendmail(me, member.person_email, msg.as_string())
+                    conn = _smtp_send(app, conn, me, member.person_email, msg)
 
                 maillogtext_list.append(
                     {
@@ -565,6 +587,7 @@ def fredagsbar_worker(mailtext, smstext, all_fredagsbar_member, db, app, friday_
 
             time.sleep(float(app.config["SLEEP"]))
 
+    _smtp_close(conn)
     maillogtext_list.append(
         {
             "time": time.strftime("%Y-%m-%d %H:%M:%S"),
