@@ -460,7 +460,6 @@ def fredagsbar_worker(mailtext, smstext, all_fredagsbar_member, db, app, friday_
         "https://api.suresms.com/json/token", data=auth_payload, headers=auth_headers
     )
     auth_response = json.loads(r.text)
-    print(auth_response)
     time.sleep(1)
     # ---------
     del maillogtext_list[:]

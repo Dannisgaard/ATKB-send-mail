@@ -40,8 +40,6 @@ def require_login():
     return None
 
 
-print(app.config)
-
 @app.route("/logout")
 @login_required
 def logout():
