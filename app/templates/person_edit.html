@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row">
+    <div class="col-md-12">
+        <h1 class="text-center text-info font-weight-bold mt-3">
+            Rediger person
+        </h1>
+    </div>
+</div>
+<form method="post">
+    <div class="row mt-5">
+        <div class="col-md-10 border offset-md-1">
+            <div class="row">
+                <div class="col-md-3 ">
+                    <div class="form-group">
+                        <label for="firstName">Fornavn:</label>
+                        <input type="text" class="form-control" id="firstName" name="firstName"
+                            value="{{ values.first_name or '' }}">
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="form-group">
+                        <label for="lastName">Efternavn:</label>
+                        <input type="text" class="form-control" id="lastName" name="lastName"
+                            value="{{ values.last_name or '' }}">
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="form-group">
+                        <label for="email">Email:</label>
+                        <input type="email" class="form-control" id="email" name="email"
+                            value="{{ values.email or '' }}">
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="form-group">
+                        <label for="phone">Telefon:</label>
+                        <input type="text" class="form-control" id="phone" name="phone"
+                            value="{{ values.phone or '' }}">
+                    </div>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-md-12 text-right">
+                    <div class="form-group">
+                        <a class="btn btn-secondary" href="{{ url_for('person.person') }}">Annuller</a>
+                        <button type="submit" class="btn btn-primary">Gem ændringer</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</form>
+{% endblock %}
